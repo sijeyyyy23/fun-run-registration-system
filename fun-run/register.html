@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fun Run 2026 — Registration Form</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+ 
+    <div class="container">
+
+        <div class="header">
+            <h1>🏃 Fun Run 2026</h1>
+            <p>Fill out the form below to register for the event.</p>
+            <div class="badge-row">
+                <span class="badge">3K</span>
+                <span class="badge">5K</span>
+                <span class="badge">10K</span>
+            </div>
+            <div class="slots-info">
+                <p class="deadline-notice">⏰ Registration closes on June 23, 2026</p>
+                <p class="slots-counter">🎟️ Slots Left: <strong id="slotsLeft">Loading...</strong> / 300</p>
+            </div>
+        </div>
+   
+        <!-- Closed banner (hidden by default) -->
+        <div id="closedBanner" class="closed-banner" style="display: none;">
+            <p>🚫 Registration is now closed.</p>
+            <p id="closedReason"></p>
+        </div>
+
+        <!-- Registration Form -->
+        <form id="registrationForm">
+
+            <div class="form-group">
+                <label for="full_name">Full Name</label>
+                <input
+                    type="text"
+                    id="full_name"
+                    name="full_name"
+                    placeholder="Enter your full name"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="date_of_birth">Date of Birth</label>
+                <input
+                    type="date"
+                    id="date_of_birth"
+                    name="date_of_birth"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="age">Age</label>
+                <input
+                    type="number"
+                    id="age"
+                    name="age"
+                    placeholder="Enter your age"
+                    min="5"
+                    max="120"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="gender">Gender</label>
+                <select id="gender" name="gender" required>
+                    <option value="">-- Select Gender --</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input
+                    type="email"
+                    id="email"
+                    name="email"
+                    placeholder="Enter your email address"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="contact_number">Contact Number</label>
+                <input
+                    type="tel"
+                    id="contact_number"
+                    name="contact_number"
+                    placeholder="e.g. 09171234567"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="fun_run_category">Fun Run Category</label>
+                <select id="fun_run_category" name="fun_run_category" required>
+                    <option value="">-- Select Category --</option>
+                    <option value="3K">3K</option>
+                    <option value="5K">5K</option>
+                    <option value="10K">10K</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <button type="submit" id="submitBtn">Register Now</button>
+            </div>
+
+        </form>
+
+   
+        <div id="messageBox" class="message-box" style="display: none;">
+            <p id="messageText"></p>
+        </div>
+
+        <div class="participants-link">
+            <a href="participants.html">View Registered Participants →</a>
+        </div>
+
+    </div>
+
+    <script>
+        const MAX_SLOTS     = 300;
+        const CLOSING_DATE  = new Date('2026-06-23T23:59:59');
+
+        // Check registration status — slots and deadline
+        function checkRegistrationStatus() {
+            // Create the AJAX request
+            const xhr = new XMLHttpRequest();
+            // Open a POST connection to the PHP API endpoint
+            xhr.open('GET', 'http://localhost/fun-run/api/registrations/read.php', true);
+            // Tell the server we are sending JSON
+            xhr.setRequestHeader('Content-Type', 'application/json');
+
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    const response  = JSON.parse(xhr.responseText);
+                    const totalTaken = response.count || 0;
+                    const slotsLeft  = MAX_SLOTS - totalTaken;
+                    const today      = new Date();
+
+                    // Update the slots counter display
+                    const slotsEl = document.getElementById('slotsLeft');
+                    slotsEl.textContent = slotsLeft;
+
+                    // Change color based on slots remaining
+                    const slotsCounter = document.querySelector('.slots-counter');
+                    if (slotsLeft > 50) {
+                        slotsCounter.className = 'slots-counter slots-plenty';
+                    } else if (slotsLeft > 20) {
+                        slotsCounter.className = 'slots-counter slots-low';
+                    } else {
+                        slotsCounter.className = 'slots-counter slots-critical';
+                    }
+
+                    // Check if registration should be closed
+                    const isFull       = slotsLeft <= 0;
+                    const isPastDeadline = today > CLOSING_DATE;
+
+                    if (isFull || isPastDeadline) {
+                        // Disable the form
+                        document.getElementById('registrationForm').classList.add('form-disabled');
+                        document.getElementById('submitBtn').disabled = true;
+
+                        // Show the closed banner with the reason
+                        const banner = document.getElementById('closedBanner');
+                        const reason = document.getElementById('closedReason');
+                        banner.style.display = 'block';
+
+                        if (isFull) {
+                            reason.textContent = 'All 300 slots have been filled.';
+                        } else {
+                            reason.textContent = 'The registration deadline was June 23, 2026.';
+                        }
+                    }
+                }
+            };
+
+            xhr.onerror = function () {
+                document.getElementById('slotsLeft').textContent = 'N/A';
+            };
+
+            xhr.send();
+        }
+
+        // Auto-calculate age when the user picks a date of birth
+        document.getElementById('date_of_birth').addEventListener('change', function () {
+            const dob       = new Date(this.value);
+            const today     = new Date();
+            let age         = today.getFullYear() - dob.getFullYear();
+            const monthDiff = today.getMonth() - dob.getMonth();
+
+            // Adjust if birthday has not occurred yet this year
+            if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+                age--;
+            }
+
+            document.getElementById('age').value = age;
+        });
+
+        // Handle form submission using AJAX
+        document.getElementById('registrationForm').addEventListener('submit', function (e) {
+
+            // Prevent the default form submission so the page does not reload
+            e.preventDefault();
+
+            // Collect form values
+            const full_name        = document.getElementById('full_name').value.trim();
+            const date_of_birth    = document.getElementById('date_of_birth').value;
+            const age              = parseInt(document.getElementById('age').value);
+            const gender           = document.getElementById('gender').value;
+            const email            = document.getElementById('email').value.trim();
+            const contact_number   = document.getElementById('contact_number').value.trim();
+            const fun_run_category = document.getElementById('fun_run_category').value;
+
+            // Validate fields before sending
+            if (!full_name || !date_of_birth || !age || !gender || !email || !contact_number || !fun_run_category) {
+                showMessage('Please fill in all fields.', 'error');
+                return;
+            }
+
+            if (isNaN(age) || age < 5 || age > 120) {
+                showMessage('Please enter a valid age between 5 and 120.', 'error');
+                return;
+            }
+
+            // Double-check slots and deadline before sending
+            const today         = new Date();
+            const isPastDeadline = today > CLOSING_DATE;
+
+            if (isPastDeadline) {
+                showMessage('❌ Registration is closed. The deadline was June 23, 2026.', 'error');
+                return;
+            }
+
+            // Build the data object to send
+            const formData = {
+                full_name        : full_name,
+                date_of_birth    : date_of_birth,
+                age              : age,
+                gender           : gender,
+                email            : email,
+                contact_number   : contact_number,
+                fun_run_category : fun_run_category
+            };
+
+            // Disable the button while sending
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled    = true;
+            submitBtn.textContent = 'Submitting...';
+
+            // Create the AJAX request
+            const xhr = new XMLHttpRequest();
+            xhr.open('POST', 'http://localhost/fun-run/api/registrations/create.php', true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+
+            // Handle the response from the API
+            xhr.onload = function () {
+                submitBtn.disabled    = false;
+                submitBtn.textContent = 'Register Now';
+
+                console.log('Response received:', xhr.status, xhr.responseText);
+
+                const response = JSON.parse(xhr.responseText);
+
+                if (xhr.status === 201 && response.success) {
+                    showMessage('🎉 ' + response.message, 'success');
+                    document.getElementById('registrationForm').reset();
+
+                    // Refresh the slots counter after a successful registration
+                    checkRegistrationStatus();
+                } else {
+                    showMessage('❌ ' + response.message, 'error');
+                }
+            };
+
+            // Handle network errors
+            xhr.onerror = function () {
+                submitBtn.disabled    = false;
+                submitBtn.textContent = 'Register Now';
+                console.log('Network error occurred');
+                showMessage('❌ A network error occurred. Please check your connection.', 'error');
+            };
+
+            // Send the data to the API
+            console.log('Sending data:', JSON.stringify(formData));
+            xhr.send(JSON.stringify(formData));
+        });
+
+        // Show a success or error message below the form
+        function showMessage(message, type) {
+            const messageBox  = document.getElementById('messageBox');
+            const messageText = document.getElementById('messageText');
+
+            messageText.textContent  = message;
+            messageBox.className     = 'message-box ' + type;
+            messageBox.style.display = 'block';
+
+            // Automatically hide the message after 6 seconds
+            setTimeout(function () {
+                messageBox.style.display = 'none';
+            }, 6000);
+        }
+
+        // Run status check automatically when the page loads
+        window.onload = function () {
+            checkRegistrationStatus();
+        };
+    </script>
+
+</body>
+</html>

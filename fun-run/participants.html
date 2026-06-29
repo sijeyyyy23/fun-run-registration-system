@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fun Run 2026 — Registered Participants</title>
+
+    <link rel="stylesheet" href="participants.css">
+</head>
+<body>
+
+    <div class="container">
+
+        <div class="header">
+            <h1>🏃 Fun Run 2026</h1>
+            <p>Registered Participants</p>
+            <div class="badge-row">
+                <span class="badge">3K</span>
+                <span class="badge">5K</span>
+                <span class="badge">10K</span>
+            </div>
+        </div>
+
+        <div class="summary-bar">
+            <p>Total Participants: <strong id="totalCount">Loading...</strong> / 300</p>
+            <p>Slots Left: <strong id="slotsLeft">Loading...</strong></p>
+            <button id="refreshBtn" onclick="loadParticipants()">🔄 Refresh</button>
+        </div>
+
+        <div class="table-wrapper">
+            <table id="participantsTable">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Full Name</th>
+                        <th>Date of Birth</th>
+                        <th>Age</th>
+                        <th>Gender</th>
+                        <th>Email Address</th>
+                        <th>Contact Number</th>
+                        <th>Category</th>
+                        <th>Registration Date</th>
+                    </tr>
+                </thead>
+                <tbody id="participantsBody">
+                </tbody>
+            </table>
+        </div>
+
+        <div id="emptyMessage" class="empty-message" style="display: none;">
+            <p>No participants registered yet.</p>
+        </div>
+
+        <div id="errorMessage" class="error-message" style="display: none;">
+            <p>Failed to load participants. Please try again.</p>
+        </div>
+
+        <div class="back-link">
+            <a href="register.html">← Back to Registration</a>
+        </div>
+
+    </div>
+
+    <script>
+        const MAX_SLOTS = 300;
+
+        // Fetch all participants from the API using AJAX
+        function loadParticipants() {
+
+            // Show loading state while fetching
+            document.getElementById('totalCount').textContent    = 'Loading...';
+            document.getElementById('participantsBody').innerHTML = '';
+            document.getElementById('emptyMessage').style.display  = 'none';
+            document.getElementById('errorMessage').style.display  = 'none';
+
+            // Create the AJAX request
+            const xhr = new XMLHttpRequest();
+            xhr.open('GET', 'http://localhost/fun-run/api/registrations/read.php', true);
+            xhr.setRequestHeader('Content-Type', 'application/json');
+
+            // Handle the response from the API
+            xhr.onload = function () {
+                if (xhr.status === 200) {
+                    const response  = JSON.parse(xhr.responseText);
+                    const slotsLeft = MAX_SLOTS - (response.count || 0);
+
+                    if (response.success && response.data.length > 0) {
+                        // Update the total count and slots left
+                        document.getElementById('totalCount').textContent  = response.count;
+                        document.getElementById('slotsLeft').textContent   = slotsLeft;
+
+                        // Build the table rows from the response data
+                        buildTable(response.data);
+                    } else {
+                        // No participants found
+                        document.getElementById('totalCount').textContent  = '0';
+                        document.getElementById('slotsLeft').textContent   = MAX_SLOTS;
+                        document.getElementById('emptyMessage').style.display = 'block';
+                    }
+
+                } else {
+                    // API returned an error
+                    document.getElementById('totalCount').textContent  = 'Error';
+                    document.getElementById('slotsLeft').textContent   = 'N/A';
+                    document.getElementById('errorMessage').style.display = 'block';
+                }
+            };
+
+            // Handle network errors
+            xhr.onerror = function () {
+                document.getElementById('totalCount').textContent  = 'Error';
+                document.getElementById('slotsLeft').textContent   = 'N/A';
+                document.getElementById('errorMessage').style.display = 'block';
+            };
+
+            // Send the AJAX request
+            xhr.send();
+        }
+
+        // Build the table rows from the participant data
+        function buildTable(participants) {
+            const tbody = document.getElementById('participantsBody');
+            tbody.innerHTML = '';
+
+            participants.forEach(function (participant, index) {
+
+                // Format the date of birth
+                const dob = new Date(participant.date_of_birth);
+                const formattedDob = dob.toLocaleDateString('en-US', {
+                    year  : 'numeric',
+                    month : 'long',
+                    day   : 'numeric'
+                });
+
+                // Format the registration date in Philippine time
+		const regDate = new Date(participant.registration_date);
+		const formattedRegDate = regDate.toLocaleDateString('en-US', {
+    			year     : 'numeric',
+    			month    : 'long',
+    			day      : 'numeric',
+    			timeZone : 'Asia/Manila'
+		}) + ' ' + regDate.toLocaleTimeString('en-US', {
+    			hour     : '2-digit',
+    			minute   : '2-digit',
+    			timeZone : 'Asia/Manila'
+		});
+
+                // Assign a color badge based on the category
+                const categoryClass = {
+                    '3K'  : 'category-3k',
+                    '5K'  : 'category-5k',
+                    '10K' : 'category-10k'
+                }[participant.fun_run_category] || '';
+
+                // Build the table row
+                const row = `
+                    <tr>
+                        <td>${index + 1}</td>
+                        <td>${participant.full_name}</td>
+                        <td>${formattedDob}</td>
+                        <td>${participant.age}</td>
+                        <td>${participant.gender}</td>
+                        <td>${participant.email}</td>
+                        <td>${participant.contact_number}</td>
+                        <td>
+                            <span class="category-badge ${categoryClass}">
+                                ${participant.fun_run_category}
+                            </span>
+                        </td>
+                        <td>${formattedRegDate}</td>
+                    </tr>
+                `;
+
+                tbody.innerHTML += row;
+            });
+        }
+
+        // Load participants automatically when the page opens
+        window.onload = function () {
+            loadParticipants();
+        };
+    </script>
+
+</body>
+</html>
